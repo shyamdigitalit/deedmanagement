@@ -8,6 +8,8 @@ import { useNavigate } from "react-router";
 import moment from "moment";
 import * as XLSX from "xlsx";
 import axiosInstance from "../../config/axiosInstance";
+import html2canvas from "html2canvas-pro";
+import { jsPDF } from "jspdf";
 
 const defaultFilters = {
   plantId: "",
@@ -66,7 +68,7 @@ const useApi = (path, params, initial) => {
 };
 
 const Tabs = ({ tabs, value, onChange }) => (
-  <div className="dash-tabs">
+  <div className="dash-tabs" data-html2canvas-ignore="true">
     {tabs.map((tab) => (
       <button key={tab.value} className={`dash-tab ${value === tab.value ? "active" : ""}`} onClick={() => onChange(tab.value)}>
         {tab.label}
@@ -99,6 +101,10 @@ export default function Dashboard() {
   const [tableSearchInput, setTableSearchInput] = React.useState("");
   const [tableSearch, setTableSearch] = React.useState("");
   const [updatedAt, setUpdatedAt] = React.useState("");
+
+  // PDF download
+  const pdfRef = React.useRef(null);
+  const [downloadingPdf, setDownloadingPdf] = React.useState(false);
 
   React.useEffect(() => {
     document.title = "Dashboard";
@@ -176,24 +182,77 @@ export default function Dashboard() {
     }
   };
 
+  // Renders a full, un-clipped clone of the dashboard off-screen and turns it into a single PDF page.
+  // Only the dash root (this component) is captured - any outer sidebar/header from the app shell is excluded.
+  const handleExportPdf = async () => {
+    const el = pdfRef.current;
+    if (!el || downloadingPdf) return;
+    setDownloadingPdf(true);
+
+    const width = el.clientWidth;
+    const clone = el.cloneNode(true);
+    Object.assign(clone.style, {
+      position: "absolute",
+      left: "-99999px",
+      top: "0",
+      width: `${width}px`,
+      height: "auto",
+      overflow: "visible",
+      maxHeight: "none",
+    });
+    document.body.appendChild(clone);
+
+    try {
+      const fullHeight = clone.scrollHeight;
+      const scale = Math.min(2, 16000 / fullHeight);
+
+      const canvas = await html2canvas(clone, {
+        scale,
+        useCORS: true,
+        backgroundColor: "#ffffff",
+        width,
+        height: fullHeight,
+        windowWidth: window.innerWidth,
+      });
+
+      const pdf = new jsPDF({
+        orientation: width > fullHeight ? "l" : "p",
+        unit: "px",
+        format: [width, fullHeight],
+        compress: true,
+      });
+      pdf.addImage(canvas.toDataURL("image/jpeg", 0.95), "JPEG", 0, 0, width, fullHeight);
+      pdf.save(`Dashboard_${moment().format("YYYYMMDD_HHmm")}.pdf`);
+    } catch (err) {
+      console.error(err);
+    } finally {
+      document.body.removeChild(clone);
+      setDownloadingPdf(false);
+    }
+  };
+
   return (
-    <Box className="dash">
+    <Box className="dash" ref={pdfRef}>
       {/* Header */}
       <div className="dash-header">
         <div>
           <h1 className="dash-title">Dashboard</h1>
           <p className="dash-subtitle">Land position and mutation status across all plants</p>
         </div>
-        <div className="dash-header-actions">
+        <div className="dash-header-actions" data-html2canvas-ignore="true">
           <TextField size="small" className="dash-search" placeholder="Search plot no." value={filters.search}
             onChange={(e) => handleFilterChange("search", e.target.value)}
             InputProps={{ startAdornment: <InputAdornment position="start"><Search fontSize="small" /></InputAdornment> }}
           />
-          <Button variant="outlined" className="dash-export" onClick={handleExport}>Export</Button>
+          <Button variant="outlined" className="dash-export" onClick={handleExport}>Export (Excel)</Button>
+          {/* <Button variant="contained" className="dash-export" onClick={handleExportPdf} disabled={downloadingPdf || loading}
+            startIcon={<FileDownloadOutlined fontSize="small" />}>
+            {downloadingPdf ? "Generating PDF..." : "Export PDF"}
+          </Button> */}
         </div>
       </div>
 
-      {loading && <LinearProgress sx={{ mb: 1 }} />}
+      {loading && <LinearProgress sx={{ mb: 1 }} data-html2canvas-ignore="true" />}
 
       <div className="dash-body">
         <div className="dash-main">
@@ -219,14 +278,14 @@ export default function Dashboard() {
                 <div className="dash-metric-label"><i className="dash-dot" style={{ background: "#9ca3af" }} /> Not yet purchased</div>
                 <div className="dash-metric-value">{fmt(land.notPurchasedArea)}</div>
                 <div className="dash-metric-note">
-                  {fmtInt(land.notPurchasedPlots)} plots · <button className="dash-link" onClick={() => navigate("/deed")}>View plots ›</button>
+                  {fmtInt(land.notPurchasedPlots)} plots · <button className="dash-link" onClick={() => navigate("/deed")} data-html2canvas-ignore="true">View plots ›</button>
                 </div>
               </div>
               <div>
                 <div className="dash-metric-label"><i className="dash-dot" style={{ background: "var(--dash-red)" }} /> Excess purchased</div>
                 <div className="dash-metric-value red">{fmt(land.excessArea)}</div>
                 <div className="dash-metric-note">
-                  {fmtInt(land.excessPlots)} plots · <button className="dash-link" onClick={() => navigate("/deed")}>View plots ›</button>
+                  {fmtInt(land.excessPlots)} plots · <button className="dash-link" onClick={() => navigate("/deed")} data-html2canvas-ignore="true">View plots ›</button>
                 </div>
               </div>
             </div>
@@ -275,7 +334,7 @@ export default function Dashboard() {
                 </ResponsiveContainer>
               )}
             </Box>
-            <button className="dash-link" style={{ fontSize: 12 }} onClick={() => navigate("/summary")}>
+            <button className="dash-link" style={{ fontSize: 12 }} onClick={() => navigate("/summary")} data-html2canvas-ignore="true">
               View all {fmtInt(chart.totalGroups)} {chartTab.plural} ›
             </button>
           </div>
@@ -360,7 +419,7 @@ export default function Dashboard() {
                 <div className="dash-metric-note">{fmtInt(pendingPlots.totalCount)} plots · sorted by pending area</div>
               </div>
               <TextField size="small" className="dash-table-search" placeholder="Search plot, mouza, deed" value={tableSearchInput}
-                onChange={(e) => setTableSearchInput(e.target.value)} />
+                onChange={(e) => setTableSearchInput(e.target.value)} data-html2canvas-ignore="true" />
             </div>
 
             <Box sx={{ overflowX: "auto" }}>
@@ -389,7 +448,7 @@ export default function Dashboard() {
                       <TableCell className="num">{fmt(row.pendingArea)}</TableCell>
                       <TableCell>{row.pendingSince ? moment(row.pendingSince).format("DD-MM-YYYY") : ""}</TableCell>
                       <TableCell>
-                        <button className="dash-link" onClick={() => navigate("/deed")}>{row.deedNo} ›</button>
+                        <button className="dash-link" onClick={() => navigate("/deed")} data-html2canvas-ignore="true">{row.deedNo} ›</button>
                       </TableCell>
                     </TableRow>
                   ))}
@@ -402,6 +461,7 @@ export default function Dashboard() {
               onPageChange={(_, newPage) => setPage(newPage)}
               onRowsPerPageChange={(e) => { setRowsPerPage(parseInt(e.target.value, 10)); setPage(0); }}
               labelDisplayedRows={({ from, to, count }) => `${from}–${to} of ${count}`}
+              data-html2canvas-ignore="true"
             />
           </div>
         </div>
@@ -411,7 +471,7 @@ export default function Dashboard() {
           <div className="dash-card">
             <div className="dash-filters-head">
               <h2 className="dash-card-title">Filters</h2>
-              <button className="dash-link" style={{ fontSize: 12 }} onClick={() => setFilters(defaultFilters)}>Clear all</button>
+              <button className="dash-link" style={{ fontSize: 12 }} onClick={() => setFilters(defaultFilters)} data-html2canvas-ignore="true">Clear all</button>
             </div>
 
             <FilterSelect label="Plant" allLabel="All plants" value={filters.plantId} options={options.plants} onChange={(v) => handleFilterChange("plantId", v)} />
