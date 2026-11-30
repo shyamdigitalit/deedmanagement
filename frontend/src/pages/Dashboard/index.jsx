@@ -245,10 +245,10 @@ export default function Dashboard() {
             InputProps={{ startAdornment: <InputAdornment position="start"><Search fontSize="small" /></InputAdornment> }}
           />
           <Button variant="outlined" className="dash-export" onClick={handleExport}>Export (Excel)</Button>
-          {/* <Button variant="contained" className="dash-export" onClick={handleExportPdf} disabled={downloadingPdf || loading}
+          <Button variant="contained" className="dash-export" onClick={handleExportPdf} disabled={downloadingPdf || loading}
             startIcon={<FileDownloadOutlined fontSize="small" />}>
             {downloadingPdf ? "Generating PDF..." : "Export PDF"}
-          </Button> */}
+          </Button>
         </div>
       </div>
 
