@@ -206,6 +206,7 @@ export const getAllDeedDetails = async (filter, pagination = null) => {
         if (filter?.mutatedKhatianNo?.trim()) matchQuery.mutatedKhatianNo = { $regex: filter.mutatedKhatianNo.trim(), $options: "i" };
         if (filter?.nameOfSeller?.trim()) matchQuery.nameOfSeller = { $regex: filter.nameOfSeller.trim(), $options: "i" };
         if (filter?.nameOfPurchaser?.trim()) matchQuery.nameOfPurchaser = { $regex: filter.nameOfPurchaser.trim(), $options: "i" };
+        if (filter?.purchaseInCompany?.trim()) matchQuery.purchaseInCompany = { $regex: filter.purchaseInCompany.trim(), $options: "i" };
 
 
         /* DATE RANGE FILTER */
@@ -379,6 +380,15 @@ const create = async (req, res) => {
 
 const read = async (req, res) => {
     try {
+        // Excel export: all matching records, no pagination
+        if (req.query.export === 'true') {
+            const allRecords = await getAllDeedDetails(req.query)
+            return res.status(200).json({
+                message: "Deed details retrieved successfully",
+                data: allRecords || []
+            });
+        }
+
         const page = Math.max(parseInt(req.query.page) || 1, 1);
         const limit = Math.min(Math.max(parseInt(req.query.limit) || 10, 1), 100);
         const { deedRecords, totalCount, totalPurchasedArea, totalMutatedArea } =

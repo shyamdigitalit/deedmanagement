@@ -5,11 +5,13 @@ import { Box, Button, Card, CardContent, Typography, Grid, TextField, MenuItem, 
 import AddIcon from "@mui/icons-material/Add";
 import { DataGrid } from "@mui/x-data-grid";
 import axiosInstance from "../../config/axiosInstance";
-import { Close, Description, HourglassTop, Map, Verified } from "@mui/icons-material";
+import { Close, Description, FileDownloadOutlined, HourglassTop, Map, Verified } from "@mui/icons-material";
 import MUIDialog from "../../components/MUIDialog";
 import AddEditDeed from "./AddEditDeed";
 import { DEED_COLUMNS } from "./deed-columns";
 import { useSearchParams } from "react-router";
+import * as XLSX from "xlsx";
+import moment from "moment";
 
 const defaultFilters =  {
   plantId: "",
@@ -19,6 +21,7 @@ const defaultFilters =  {
   mutatedKhatianNo: "",
   nameOfSeller: "",
   nameOfPurchaser: "",
+  purchaseInCompany: "",
   fromDate: "",
   toDate: "",
 }
@@ -28,6 +31,7 @@ export default function Deed() {
   const queryPlantId = searchParams.get('plantId') || "";
   const [deedData, setDeedData] = React.useState([]);
   const [loading, setLoading] = React.useState(false);
+  const [exporting, setExporting] = React.useState(false);
   const [open, setOpen] = React.useState(false);
   const [selectedDeed, setSelectedDeed] = React.useState(null);
   const [plantList, setPlantList] = React.useState([])
@@ -78,6 +82,45 @@ export default function Deed() {
 
     } finally {
       setLoading(false);
+    }
+  };
+
+  const exportToExcel = async () => {
+    try {
+      setExporting(true);
+      const queryParams = new URLSearchParams({ export: "true" });
+      Object.entries(filters).forEach(([key, value]) => {
+        if (value) queryParams.append(key, value);
+      });
+
+      const res = await axiosInstance.get(`/deed/fetch?${queryParams.toString()}`);
+      const rows = (res.data.data || []).map((deed) => ({
+        "Plant": deed.plantName,
+        "Location": deed.locationName,
+        "Mouza": deed.nameOfMouza,
+        "Deed No": deed.deedNo,
+        "Plot No": deed.plotNumber,
+        "Total Area": deed.totalArea,
+        "Purchased Area": deed.totalPurchasedArea,
+        "Balance Area": deed.remainingArea,
+        "Mutated Khatian No": deed.mutatedKhatianNo,
+        "Mutated Area": deed.totalMutatedArea,
+        "Mutated": parseFloat(deed.totalMutatedArea) ? "YES" : "NO",
+        "Seller": deed.nameOfSeller,
+        "Purchaser": deed.nameOfPurchaser,
+        "Purchase In Company": deed.purchaseInCompany,
+        "File No": deed.remarks,
+        "Created At": deed.createdAtITC,
+        "Updated At": deed.updatedAtITC,
+      }));
+
+      const workbook = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(workbook, XLSX.utils.json_to_sheet(rows), "Deeds");
+      XLSX.writeFile(workbook, `Deed_Records_${moment().format("YYYYMMDD_HHmm")}.xlsx`);
+    } catch (err) {
+      console.error("Error exporting deeds:", err);
+    } finally {
+      setExporting(false);
     }
   };
 
@@ -306,6 +349,19 @@ export default function Deed() {
                 }}
               />
 
+              <TextField size="small" label="Mutated in Company" value={filters.purchaseInCompany} style={{ width: 180 }}
+                onChange={(e) => handleFilterChange("purchaseInCompany", e.target.value)}
+                InputProps={{
+                  endAdornment: filters.purchaseInCompany && (
+                    <InputAdornment position="end">
+                      <IconButton size="small" onClick={() => handleFilterChange("purchaseInCompany", "")} >
+                        <Close fontSize="small" />
+                      </IconButton>
+                    </InputAdornment>
+                  ),
+                }}
+              />
+
               <TextField type="date" size="small" label="From Date" value={filters.fromDate} style={{ width: 180 }}
                 onChange={(e) => handleFilterChange("fromDate", e.target.value)}
                 InputLabelProps={{ shrink: true }}
@@ -340,13 +396,18 @@ export default function Deed() {
 
           {loading && <LinearProgress />}
 
-          <Box display="flex" gap={4} mb={1}>
-            <Typography fontWeight={600}>
-              Total Purchased Area: {areaTotals.totalPurchasedArea.toLocaleString()}
-            </Typography>
-            <Typography fontWeight={600}>
-              Total Mutated Area: {areaTotals.totalMutatedArea.toLocaleString()}
-            </Typography>
+          <Box display="flex" justifyContent="space-between" alignItems="center" mb={1}>
+            <Box display="flex" gap={4}>
+              <Typography fontWeight={600}>
+                Total Purchased Area: {areaTotals.totalPurchasedArea.toLocaleString()}
+              </Typography>
+              <Typography fontWeight={600}>
+                Total Mutated Area: {areaTotals.totalMutatedArea.toLocaleString()}
+              </Typography>
+            </Box>
+            <Button variant="outlined" size="small" startIcon={<FileDownloadOutlined />} onClick={exportToExcel} disabled={exporting}>
+              {exporting ? "Exporting..." : "Export All"}
+            </Button>
           </Box>
 
           <Box height={450}>
